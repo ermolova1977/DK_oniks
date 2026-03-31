@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Оникс — управление совещанием и дорожной картой</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --text: #17212b;
+      --muted: #6b7a8c;
+      --line: #d9e2ec;
+      --brand: #1f4e78;
+      --brand-2: #2d6ea3;
+      --accent: #eaf2f8;
+      --ok: #1f9d55;
+      --warn: #c58a00;
+      --pause: #8e44ad;
+      --hold: #7f8c8d;
+      --shadow: 0 10px 24px rgba(20, 40, 80, 0.08);
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, Arial, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+    }
+
+    .app {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: 1.6fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .hero, .summary {
+      background: linear-gradient(135deg, var(--brand), var(--brand-2));
+      color: #fff;
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+      line-height: 1.15;
+    }
+
+    .hero p, .summary p {
+      margin: 0;
+      color: rgba(255,255,255,.88);
+      line-height: 1.5;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    .summary-box {
+      background: rgba(255,255,255,.12);
+      border: 1px solid rgba(255,255,255,.18);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .summary-box .num {
+      font-size: 24px;
+      font-weight: 700;
+    }
+
+    .toolbar, .panel, .modal-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .toolbar {
+      padding: 14px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .toolbar-left, .toolbar-right {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    button, .btn, select, input, textarea {
+      font: inherit;
+    }
+
+    button, .btn {
+      border: none;
+      background: var(--brand);
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: .18s ease;
+    }
+
+    button:hover, .btn:hover { filter: brightness(1.05); }
+    .btn-secondary { background: #eef4f9; color: var(--brand); border: 1px solid var(--line); }
+    .btn-danger { background: #d64545; }
+
+    .search {
+      min-width: 260px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: #fff;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      margin-bottom: 16px;
+      padding-bottom: 4px;
+    }
+
+    .tab {
+      background: #fff;
+      color: var(--brand);
+      border: 1px solid var(--line);
+      padding: 10px 14px;
+      border-radius: 999px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .tab.active {
+      background: var(--brand);
+      color: #fff;
+      border-color: var(--brand);
+    }
+
+    .view { display: none; }
+    .view.active { display: block; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.15fr .85fr;
+      gap: 16px;
+    }
+
+    .panel {
+      padding: 16px;
+      overflow: hidden;
+    }
+
+    .panel h2 {
+      margin: 0 0 12px;
+      font-size: 20px;
+    }
+
+    .table-wrap {
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 820px;
+    }
+
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: #f7fbff;
+      color: var(--brand);
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+
+    .card-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    .item-card {
+      border: 1px solid var(--line);
+      background: #fff;
+      border-radius: 14px;
+      padding: 14px;
+    }
+
+    .item-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: flex-start;
+      margin-bottom: 8px;
+    }
+
+    .item-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .meta {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .status-discuss { background: #eef4f9; color: var(--brand); }
+    .status-work { background: #fff4db; color: var(--warn); }
+    .status-done { background: #e6f6ec; color: var(--ok); }
+    .status-pause { background: #f3ebfb; color: var(--pause); }
+    .status-hold { background: #edf1f2; color: var(--hold); }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .field label {
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .field input, .field select, .field textarea {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: #fff;
+    }
+
+    .field textarea { min-height: 96px; resize: vertical; }
+
+    .history {
+      display: grid;
+      gap: 10px;
+      max-height: 70vh;
+      overflow: auto;
+    }
+
+    .history-entry {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px;
+      background: #fff;
+    }
+
+    .history-entry strong { color: var(--brand); }
+
+    .muted { color: var(--muted); }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(16, 24, 40, .48);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 30;
+    }
+
+    .modal.open { display: flex; }
+
+    .modal-card {
+      width: min(880px, 100%);
+      max-height: 92vh;
+      overflow: auto;
+      padding: 18px;
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .small { font-size: 12px; }
+
+    .footer-note {
+      text-align: center;
+      margin-top: 16px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    @media print {
+      .toolbar, .tabs, .btn, .modal, .footer-note { display: none !important; }
+      body { background: #fff; }
+      .app { max-width: 100%; padding: 0; }
+      .hero, .summary, .panel { box-shadow: none; border: 1px solid #ccc; }
+      .view { display: block !important; }
+    }
+
+    @media (max-width: 980px) {
+      .topbar, .grid-2, .form-grid { grid-template-columns: 1fr; }
+      .hero h1 { font-size: 24px; }
+      table { min-width: 680px; }
+    }
+
+    @media (max-width: 640px) {
+      .app { padding: 10px; }
+      .toolbar { padding: 12px; }
+      .panel { padding: 12px; }
+      .hero, .summary { padding: 16px; }
+      .hero h1 { font-size: 22px; }
+      .summary-grid { grid-template-columns: 1fr 1fr; }
+      .search { min-width: 100%; width: 100%; }
+      button, .btn { width: 100%; justify-content: center; }
+      .toolbar-left, .toolbar-right { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <section class="topbar">
+      <div class="hero">
+        <h1>Оникс — управление решениями, дорожной картой и историей изменений</h1>
+        <p>Веб-приложение для совещаний и запуска проекта: фиксируйте вопросы, решения, ответственных, сроки, статусы, историю изменений, печатайте материалы и выгружайте всё в Excel.</p>
+      </div>
+      <div class="summary">
+        <p><strong>Что умеет приложение</strong></p>
+        <div class="summary-grid">
+          <div class="summary-box">
+            <div class="num" id="sumTasks">0</div>
+            <div class="small">всего задач</div>
+          </div>
+          <div class="summary-box">
+            <div class="num" id="sumDone">0</div>
+            <div class="small">выполнено</div>
+          </div>
+          <div class="summary-box">
+            <div class="num" id="sumWork">0</div>
+            <div class="small">в работе</div>
+          </div>
+          <div class="summary-box">
+            <div class="num" id="sumHistory">0</div>
+            <div class="small">записей в истории</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="toolbar">
+      <div class="toolbar-left">
+        <input id="searchInput" class="search" type="search" placeholder="Поиск по вопросам, решениям, ответственным..." />
+        <select id="statusFilter" class="search" style="min-width:200px;">
+          <option value="all">Все статусы</option>
+          <option value="К обсуждению">К обсуждению</option>
+          <option value="В работе">В работе</option>
+          <option value="Выполнено">Выполнено</option>
+          <option value="На паузе">На паузе</option>
+          <option value="Отложено">Отложено</option>
+        </select>
+      </div>
+      <div class="toolbar-right">
+        <button id="printBtn">Печать</button>
+        <button id="exportBtn">Выгрузить в Excel</button>
+        <button id="historyBtn" class="btn-secondary">История изменений</button>
+        <button id="addTaskBtn">Добавить задачу</button>
+      </div>
+    </section>
+
+    <div class="tabs">
+      <button class="tab active" data-view="agenda">Повестка</button>
+      <button class="tab" data-view="tracker">Трекер решений</button>
+      <button class="tab" data-view="roadmap">Дорожная карта</button>
+      <button class="tab" data-view="plan14">План 14 дней</button>
+    </div>
+
+    <section id="view-agenda" class="view active">
+      <div class="grid-2">
+        <div class="panel">
+          <h2>Повестка совещания</h2>
+          <div class="table-wrap">
+            <table id="agendaTable"></table>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>Как работать на встрече</h2>
+          <div class="card-list">
+            <div class="item-card">
+              <p class="item-title">1. Идти по блокам сверху вниз</p>
+              <p class="meta">Не перескакивать между договором, CRM, маркетингом и наймом. Сначала правила, потом инфраструктура, потом запуск.</p>
+            </div>
+            <div class="item-card">
+              <p class="item-title">2. Фиксировать решения сразу</p>
+              <p class="meta">Каждый спорный вопрос сразу заносить в трекер: решение, ответственный, срок, кто контролирует.</p>
+            </div>
+            <div class="item-card">
+              <p class="item-title">3. Не пытаться решить всё за один раз</p>
+              <p class="meta">Минимум на завтра: правила договора, роли, план первых 14 дней.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-tracker" class="view">
+      <div class="grid-2">
+        <div class="panel">
+          <h2>Трекер вопросов, решений и задач</h2>
+          <div id="trackerCards" class="card-list"></div>
+        </div>
+        <div class="panel">
+          <h2>Быстрое редактирование</h2>
+          <form id="quickForm">
+            <div class="field">
+              <label for="taskSelect">Выберите задачу</label>
+              <select id="taskSelect"></select>
+            </div>
+            <div class="field">
+              <label for="qDecision">Итоговое решение</label>
+              <textarea id="qDecision"></textarea>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="qOwner">Ответственный</label>
+                <input id="qOwner" type="text" />
+              </div>
+              <div class="field">
+                <label for="qController">Контролирует</label>
+                <input id="qController" type="text" />
+              </div>
+              <div class="field">
+                <label for="qDue">Срок</label>
+                <input id="qDue" type="date" />
+              </div>
+              <div class="field">
+                <label for="qPriority">Приоритет</label>
+                <select id="qPriority">
+                  <option>Высокий</option>
+                  <option>Средний</option>
+                  <option>Низкий</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="qStatus">Статус</label>
+                <select id="qStatus">
+                  <option>К обсуждению</option>
+                  <option>В работе</option>
+                  <option>Выполнено</option>
+                  <option>На паузе</option>
+                  <option>Отложено</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="qNotes">Примечания</label>
+              <textarea id="qNotes"></textarea>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <button type="submit">Сохранить изменения</button>
+              <button id="deleteTaskBtn" type="button" class="btn-danger">Удалить задачу</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-roadmap" class="view">
+      <div class="panel">
+        <h2>Дорожная карта 90 дней</h2>
+        <div id="roadmapCards" class="card-list"></div>
+      </div>
+    </section>
+
+    <section id="view-plan14" class="view">
+      <div class="panel">
+        <h2>План на первые 14 дней</h2>
+        <div id="plan14Cards" class="card-list"></div>
+      </div>
+    </section>
+
+    <div class="footer-note">Данные сохраняются локально в браузере через localStorage. Для командной работы на нескольких устройствах можно затем подключить Firebase / Supabase / Google Sheets API.</div>
+  </div>
+
+  <div id="taskModal" class="modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 style="margin:0;">Новая задача / вопрос</h2>
+        <button id="closeTaskModal" class="btn-secondary">Закрыть</button>
+      </div>
+      <form id="taskForm">
+        <div class="form-grid">
+          <div class="field">
+            <label>Блок</label>
+            <select id="newBlock">
+              <option>Договор</option>
+              <option>CRM</option>
+              <option>Продажи</option>
+              <option>Маркетинг</option>
+              <option>Финансы</option>
+              <option>Операционка</option>
+              <option>Команда</option>
+              <option>Контроль</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Вопрос / задача</label>
+            <input id="newQuestion" type="text" required />
+          </div>
+          <div class="field" style="grid-column:1 / -1;">
+            <label>Что обсуждаем / формулировка</label>
+            <textarea id="newDiscuss"></textarea>
+          </div>
+          <div class="field">
+            <label>Ответственный</label>
+            <input id="newOwner" type="text" />
+          </div>
+          <div class="field">
+            <label>Контролирует</label>
+            <input id="newController" type="text" />
+          </div>
+          <div class="field">
+            <label>Срок</label>
+            <input id="newDue" type="date" />
+          </div>
+          <div class="field">
+            <label>Приоритет</label>
+            <select id="newPriority">
+              <option>Высокий</option>
+              <option>Средний</option>
+              <option>Низкий</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Статус</label>
+            <select id="newStatus">
+              <option>К обсуждению</option>
+              <option>В работе</option>
+              <option>Выполнено</option>
+              <option>На паузе</option>
+              <option>Отложено</option>
+            </select>
+          </div>
+          <div class="field" style="grid-column:1 / -1;">
+            <label>Примечания</label>
+            <textarea id="newNotes"></textarea>
+          </div>
+        </div>
+        <button type="submit">Добавить</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="historyModal" class="modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 style="margin:0;">История изменений</h2>
+        <button id="closeHistoryModal" class="btn-secondary">Закрыть</button>
+      </div>
+      <div id="historyList" class="history"></div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'oniks_control_app_v1';
+
+    const defaultData = {
+      exportedAt: null,
+      agenda: [
+        { block: 'Открытие', time: '5 мин', topic: 'Цель встречи и рамка', speaker: 'Вы', say: 'Сегодня не обсуждаем всё сразу. Цель — синхронизировать запуск, снять спорные вопросы по договору и утвердить план первых 14 дней.', decision: 'Подтвердить цель совещания и тайминг.' },
+        { block: 'Договор', time: '10 мин', topic: 'Точка учета сделки и точка выплаты', speaker: 'Вы + юрист', say: 'Нам важно разделить две вещи: KPI по сделкам и фактическую выплату вознаграждения. Это основа всей модели.', decision: 'Зафиксировать правила учета сделки и сроки выплаты.' },
+        { block: 'Договор', time: '10 мин', topic: 'Слетевшие и зависшие сделки', speaker: 'Вы + юрист', say: 'Нужно заранее договориться, как считаем сделки, которые подписаны, но не зарегистрированы / не оплачены / расторгнуты.', decision: 'Принять правило по пересчету, переносу или аннулированию.' },
+        { block: 'CRM', time: '8 мин', topic: 'Коммерческая и финансовая воронка', speaker: 'Вы', say: 'У нас должно быть не одна, а две воронки: до подписания и от подписания до денег.', decision: 'Утвердить этапы CRM и ответственных за смену статусов.' },
+        { block: 'Команда', time: '8 мин', topic: 'Роли внутри запуска', speaker: 'Вы', say: 'Важно сразу развести роли, чтобы всё не замыкалось на одном человеке.', decision: 'Назначить владельцев блоков запуска.' },
+        { block: 'Маркетинг', time: '8 мин', topic: 'Первая версия сайта и офферы', speaker: 'Маркетолог + программист', say: 'На старте нужен не идеальный сайт, а быстрый и конверсионный: понятный оффер, форма заявки, сертификаты, доверие к проекту.', decision: 'Утвердить состав первой версии сайта и дедлайн.' },
+        { block: 'Продажи', time: '8 мин', topic: 'SLA, скрипты, распределение лидов', speaker: 'РОП / Вы', say: 'До запуска рекламы нужно заранее договориться, как быстро звоним, как распределяем лиды и что считаем рабочим лидом.', decision: 'Утвердить SLA, правила распределения лидов, стандарт первого контакта.' },
+        { block: 'Контроль', time: '8 мин', topic: 'Контур «договор → деньги»', speaker: 'Вы', say: 'Наша модель зарабатывает не только на подписи, но и на доведении сделки до оплаты.', decision: 'Назначить ответственного за сопровождение до оплаты.' },
+        { block: 'Финал', time: '5 мин', topic: 'План первых 14 дней', speaker: 'Вы', say: 'Нужно зафиксировать короткий реалистичный стартовый план без перегруза команды.', decision: 'Утвердить дорожную карту на 14 дней.' }
+      ],
+      tasks: [
+        { id: 1, block: 'Договор', question: 'Точка учета сделки', discuss: 'Подписание + отправка в Росреестр или иной момент?', decision: '', owner: '', due: '', controller: '', status: 'К обсуждению', priority: 'Высокий', notes: '' },
+        { id: 2, block: 'Договор', question: 'Точка выплаты комиссии', discuss: 'По поступлению полной суммы / транша / иному основанию?', decision: '', owner: '', due: '', controller: '', status: 'К обсуждению', priority: 'Высокий', notes: '' },
+        { id: 3, block: 'Договор', question: 'Слетевшие сделки', discuss: 'Как считаем сделки, которые подписаны, но не оплачены / расторгнуты?', decision: '', owner: '', due: '', controller: '', status: 'К обсуждению', priority: 'Высокий', notes: '' },
+        { id: 4, block: 'Договор', question: 'Хвостовые сделки', discuss: 'Платится ли комиссия по сделкам, начатым в период договора, но оплаченным позже?', decision: '', owner: '', due: '', controller: '', status: 'К обсуждению', priority: 'Высокий', notes: '' },
+        { id: 5, block: 'CRM', question: 'Две воронки', discuss: 'Коммерческая и финансовая воронка: утвердить этапы', decision: '', owner: '', due: '', controller: '', status: 'К обсуждению', priority: 'Высокий', notes: '' },
+        { id: 6, block: 'CRM', question: 'Статусы воронки', discuss: 'Какие обязательные статусы и кто может их менять', decision: '', owner: '', due: '', controller: '', status: 'К обсуждению', priority: 'Высокий', notes: '' },
+        { id: 7, block: 'Продажи', question: 'SLA обработки лидов', discuss: 'Скорость первого звонка, количество попыток, срок назначения встречи', decision: '', owner: '', due: '', controller: '', status: 'К обсуждению', priority: 'Высокий', notes: '' },
+        { id: 8, block: 'Продажи', question: 'Распределение лидов', discuss: 'Как делим лиды между менеджерами', decision: '', owner: '', due: '', controller: '', status: 'К обсуждению', priority: 'Средний', notes: '' },
+        { id: 9, block: 'Финансы', question: 'Контроль оплат', discuss: 'Кто отвечает за контур «договор → деньги»', decision: '', owner: '', due: '', controller: '', status: 'К обсуждению', priority: 'Высокий', notes: '' },
+        { id: 10, block: 'Маркетинг', question: 'Первая версия сайта', discuss: 'Что обязательно входит в v1 и когда запуск', decision: '', owner: '', due: '', controller: '', status: 'К обсуждению', priority: 'Высокий', notes: '' },
+        { id: 11, block: 'Маркетинг', question: 'Стартовые офферы', discuss: 'Какие сегменты и предложения запускаем первыми', decision: '', owner: '', due: '', controller: '', status: 'К обсуждению', priority: 'Средний', notes: '' },
+        { id: 12, block: 'Операционка', question: 'Офис и техника', discuss: 'Когда готовы офис, 3 ПК, интернет, телефония', decision: '', owner: '', due: '', controller: '', status: 'К обсуждению', priority: 'Высокий', notes: '' }
+      ],
+      roadmap: [
+        { phase: 'Фаза 0', period: 'Дни 1–5', goal: 'Подписать договор и зафиксировать правила игры', actions: 'Финализация договора; правила по сделкам, выплатам, хвостовым и слетевшим кейсам; доступы к CRM и данным по оплатам.', result: 'Подписанный договор и регламент учета/выплат.', owner: 'Вы + юрист' },
+        { phase: 'Фаза 1', period: 'Неделя 1', goal: 'Развернуть инфраструктуру', actions: 'Офис, 3 ПК, интернет, телефония, почты, CRM, оформление менеджеров.', result: 'Команда физически и технически готова к работе.', owner: 'Операционный блок' },
+        { phase: 'Фаза 2', period: 'Неделя 1–2', goal: 'Запустить первую упаковку', actions: 'Сайт v1; страница по сертификатам; презентация; цены; планировки; FAQ; материалы по стройке.', result: 'Есть куда вести трафик и чем продавать.', owner: 'Маркетинг + программист' },
+        { phase: 'Фаза 3', period: 'Неделя 2', goal: 'Подготовить команду продаж', actions: 'Обучение продукту; скрипты; работа в CRM; аттестация; стандарт сопровождения сделки до денег.', result: 'Менеджеры готовы к первому запуску.', owner: 'Вы + РОП' },
+        { phase: 'Фаза 4', period: 'Неделя 2–3', goal: 'Сделать мягкий запуск', actions: 'Тестовый трафик; классифайды; распределение лидов; ежедневный контроль скорости обработки.', result: 'Первые лиды, встречи, брони, фактические данные по конверсии.', owner: 'Маркетинг + продажи' },
+        { phase: 'Фаза 5', period: 'С первой сделки', goal: 'Поставить контроль «договор → деньги»', actions: 'Реестр подписаний; реестр оплат; контроль Росреестра, ипотеки, ПВ, траншей и зависших сделок.', result: 'Ни одна подписанная сделка не теряется до оплаты.', owner: 'Координатор сделок' },
+        { phase: 'Фаза 6', period: 'Месяц 2–3', goal: 'Стабилизировать систему', actions: 'Перераспределение бюджета; планерки; недельный план; отчетность по воронке и оплатам.', result: 'Продажи становятся прогнозируемыми.', owner: 'Вы' },
+        { phase: 'Фаза 7', period: 'После стабилизации', goal: 'Масштабировать', actions: 'Усиление команды; масштабирование каналов; работа с агентами и контентом доверия.', result: 'Рост без потери управляемости.', owner: 'Вы + собственник проекта' }
+      ],
+      plan14: [
+        { day: 'День 1', task: 'Собрать команду и утвердить правила запуска', owner: '', status: 'К обсуждению', comment: '' },
+        { day: 'День 1–2', task: 'Финализировать договор с Оникс', owner: '', status: 'К обсуждению', comment: '' },
+        { day: 'День 1–3', task: 'Подготовить офис, интернет и технику', owner: '', status: 'К обсуждению', comment: '' },
+        { day: 'День 2–4', task: 'Настроить CRM и этапы воронки', owner: '', status: 'К обсуждению', comment: '' },
+        { day: 'День 2–7', task: 'Запустить сайт v1 и страницу по сертификатам', owner: '', status: 'К обсуждению', comment: '' },
+        { day: 'День 3–6', task: 'Обучить менеджеров и провести аттестацию', owner: '', status: 'К обсуждению', comment: '' },
+        { day: 'День 5–7', task: 'Собрать и утвердить офферы / скрипты', owner: '', status: 'К обсуждению', comment: '' },
+        { day: 'День 7–10', task: 'Запустить тестовый трафик и классифайды', owner: '', status: 'К обсуждению', comment: '' },
+        { day: 'День 8–14', task: 'Отработать первые лиды и собрать фактическую конверсию', owner: '', status: 'К обсуждению', comment: '' },
+        { day: 'День 10–14', task: 'Включить реестр «договор → деньги» и контроль оплат', owner: '', status: 'К обсуждению', comment: '' }
+      ],
+      history: []
+    };
+
+    let state = loadState();
+
+    function loadState() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) {
+        const seed = structuredClone(defaultData);
+        seed.history.push(makeHistory('Инициализация', 'Создан стартовый шаблон проекта Оникс.'));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
+        return seed;
+      }
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return structuredClone(defaultData);
+      }
+    }
+
+    function saveState(action, details) {
+      if (action) state.history.unshift(makeHistory(action, details));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderAll();
+    }
+
+    function makeHistory(action, details) {
+      return {
+        id: crypto.randomUUID(),
+        action,
+        details,
+        at: new Date().toISOString(),
+        day: new Date().toLocaleDateString('ru-RU')
+      };
+    }
+
+    function statusClass(status) {
+      const map = {
+        'К обсуждению': 'status-discuss',
+        'В работе': 'status-work',
+        'Выполнено': 'status-done',
+        'На паузе': 'status-pause',
+        'Отложено': 'status-hold'
+      };
+      return map[status] || 'status-discuss';
+    }
+
+    function formatDate(iso) {
+      if (!iso) return '—';
+      const d = new Date(iso);
+      return d.toLocaleString('ru-RU');
+    }
+
+    function renderSummary() {
+      document.getElementById('sumTasks').textContent = state.tasks.length;
+      document.getElementById('sumDone').textContent = state.tasks.filter(x => x.status === 'Выполнено').length;
+      document.getElementById('sumWork').textContent = state.tasks.filter(x => x.status === 'В работе').length;
+      document.getElementById('sumHistory').textContent = state.history.length;
+    }
+
+    function renderAgenda() {
+      const table = document.getElementById('agendaTable');
+      const head = `
+        <thead>
+          <tr>
+            <th>Блок</th><th>Время</th><th>Что обсуждаем</th><th>Кто говорит</th><th>Что говорит</th><th>Решение</th>
+          </tr>
+        </thead>`;
+      const body = state.agenda.map(row => `
+        <tr>
+          <td>${escapeHtml(row.block)}</td>
+          <td>${escapeHtml(row.time)}</td>
+          <td>${escapeHtml(row.topic)}</td>
+          <td>${escapeHtml(row.speaker)}</td>
+          <td>${escapeHtml(row.say)}</td>
+          <td>${escapeHtml(row.decision)}</td>
+        </tr>`).join('');
+      table.innerHTML = head + `<tbody>${body}</tbody>`;
+    }
+
+    function getFilteredTasks() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const status = document.getElementById('statusFilter').value;
+      return state.tasks.filter(task => {
+        const hay = [task.block, task.question, task.discuss, task.decision, task.owner, task.controller, task.notes].join(' ').toLowerCase();
+        const searchOk = !q || hay.includes(q);
+        const statusOk = status === 'all' || task.status === status;
+        return searchOk && statusOk;
+      });
+    }
+
+    function renderTracker() {
+      const box = document.getElementById('trackerCards');
+      const tasks = getFilteredTasks();
+      if (!tasks.length) {
+        box.innerHTML = `<div class="item-card"><p class="meta">По текущему фильтру задач не найдено.</p></div>`;
+      } else {
+        box.innerHTML = tasks.map(task => `
+          <div class="item-card">
+            <div class="item-head">
+              <div>
+                <p class="item-title">#${task.id}. ${escapeHtml(task.question)}</p>
+                <div class="pill-row">
+                  <span class="tag ${statusClass(task.status)}">${escapeHtml(task.status)}</span>
+                  <span class="tag status-discuss">${escapeHtml(task.block)}</span>
+                  <span class="tag status-discuss">Приоритет: ${escapeHtml(task.priority)}</span>
+                </div>
+              </div>
+              <button class="btn-secondary" onclick="focusTask(${task.id})">Открыть</button>
+            </div>
+            <div class="meta"><strong>Что обсуждаем:</strong> ${escapeHtml(task.discuss || '—')}</div>
+            <div class="meta"><strong>Решение:</strong> ${escapeHtml(task.decision || '—')}</div>
+            <div class="meta"><strong>Ответственный:</strong> ${escapeHtml(task.owner || '—')} · <strong>Срок:</strong> ${escapeHtml(task.due || '—')} · <strong>Контроль:</strong> ${escapeHtml(task.controller || '—')}</div>
+            <div class="meta"><strong>Примечания:</strong> ${escapeHtml(task.notes || '—')}</div>
+          </div>
+        `).join('');
+      }
+
+      const select = document.getElementById('taskSelect');
+      const current = select.value;
+      select.innerHTML = state.tasks.map(t => `<option value="${t.id}">#${t.id} — ${escapeHtml(t.question)}</option>`).join('');
+      if (state.tasks.find(x => String(x.id) === current)) select.value = current;
+      populateQuickForm();
+    }
+
+    function renderRoadmap() {
+      const box = document.getElementById('roadmapCards');
+      box.innerHTML = state.roadmap.map(row => `
+        <div class="item-card">
+          <div class="item-head">
+            <div>
+              <p class="item-title">${escapeHtml(row.phase)} · ${escapeHtml(row.goal)}</p>
+              <div class="pill-row"><span class="tag status-discuss">${escapeHtml(row.period)}</span><span class="tag status-discuss">${escapeHtml(row.owner)}</span></div>
+            </div>
+          </div>
+          <div class="meta"><strong>Ключевые действия:</strong> ${escapeHtml(row.actions)}</div>
+          <div class="meta"><strong>Результат:</strong> ${escapeHtml(row.result)}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderPlan14() {
+      const box = document.getElementById('plan14Cards');
+      box.innerHTML = state.plan14.map((row, idx) => `
+        <div class="item-card">
+          <div class="item-head">
+            <div>
+              <p class="item-title">${escapeHtml(row.day)} — ${escapeHtml(row.task)}</p>
+              <div class="pill-row">
+                <span class="tag ${statusClass(row.status)}">${escapeHtml(row.status)}</span>
+                <span class="tag status-discuss">${escapeHtml(row.owner || 'Ответственный не назначен')}</span>
+              </div>
+            </div>
+            <button class="btn-secondary" onclick="editPlan14(${idx})">Изменить</button>
+          </div>
+          <div class="meta"><strong>Комментарий:</strong> ${escapeHtml(row.comment || '—')}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderHistory() {
+      const box = document.getElementById('historyList');
+      box.innerHTML = state.history.length ? state.history.map(item => `
+        <div class="history-entry">
+          <div><strong>${escapeHtml(item.action)}</strong></div>
+          <div class="meta">${escapeHtml(item.details)}</div>
+          <div class="meta">${formatDate(item.at)} · ${escapeHtml(item.day)}</div>
+        </div>
+      `).join('') : '<div class="history-entry"><div class="meta">История пока пуста.</div></div>';
+    }
+
+    function populateQuickForm() {
+      const select = document.getElementById('taskSelect');
+      const task = state.tasks.find(t => String(t.id) === String(select.value)) || state.tasks[0];
+      if (!task) return;
+      select.value = task.id;
+      document.getElementById('qDecision').value = task.decision || '';
+      document.getElementById('qOwner').value = task.owner || '';
+      document.getElementById('qController').value = task.controller || '';
+      document.getElementById('qDue').value = task.due || '';
+      document.getElementById('qPriority').value = task.priority || 'Высокий';
+      document.getElementById('qStatus').value = task.status || 'К обсуждению';
+      document.getElementById('qNotes').value = task.notes || '';
+    }
+
+    function renderAll() {
+      renderSummary();
+      renderAgenda();
+      renderTracker();
+      renderRoadmap();
+      renderPlan14();
+      renderHistory();
+    }
+
+    function focusTask(id) {
+      document.querySelector('[data-view="tracker"]').click();
+      const select = document.getElementById('taskSelect');
+      select.value = String(id);
+      populateQuickForm();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    window.focusTask = focusTask;
+
+    function editPlan14(idx) {
+      const row = state.plan14[idx];
+      const owner = prompt('Ответственный', row.owner || '');
+      if (owner === null) return;
+      const status = prompt('Статус: К обсуждению / В работе / Выполнено / На паузе / Отложено', row.status || 'К обсуждению');
+      if (status === null) return;
+      const comment = prompt('Комментарий', row.comment || '');
+      if (comment === null) return;
+      state.plan14[idx] = { ...row, owner, status, comment };
+      saveState('Обновление плана 14 дней', `Изменена задача «${row.task}». Статус: ${status}.`);
+    }
+    window.editPlan14 = editPlan14;
+
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#039;');
+    }
+
+    document.querySelectorAll('.tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(x => x.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(`view-${btn.dataset.view}`).classList.add('active');
+      });
+    });
+
+    document.getElementById('taskSelect').addEventListener('change', populateQuickForm);
+
+    document.getElementById('quickForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = Number(document.getElementById('taskSelect').value);
+      const idx = state.tasks.findIndex(t => t.id === id);
+      if (idx < 0) return;
+      const prev = state.tasks[idx];
+      state.tasks[idx] = {
+        ...prev,
+        decision: document.getElementById('qDecision').value.trim(),
+        owner: document.getElementById('qOwner').value.trim(),
+        controller: document.getElementById('qController').value.trim(),
+        due: document.getElementById('qDue').value,
+        priority: document.getElementById('qPriority').value,
+        status: document.getElementById('qStatus').value,
+        notes: document.getElementById('qNotes').value.trim()
+      };
+      saveState('Изменение задачи', `Обновлена задача #${id} «${prev.question}». Новый статус: ${state.tasks[idx].status}.`);
+    });
+
+    document.getElementById('deleteTaskBtn').addEventListener('click', () => {
+      const id = Number(document.getElementById('taskSelect').value);
+      const task = state.tasks.find(t => t.id === id);
+      if (!task) return;
+      if (!confirm(`Удалить задачу #${id} «${task.question}»?`)) return;
+      state.tasks = state.tasks.filter(t => t.id !== id);
+      saveState('Удаление задачи', `Удалена задача #${id} «${task.question}».`);
+    });
+
+    document.getElementById('addTaskBtn').addEventListener('click', () => {
+      document.getElementById('taskModal').classList.add('open');
+    });
+    document.getElementById('closeTaskModal').addEventListener('click', () => document.getElementById('taskModal').classList.remove('open'));
+
+    document.getElementById('taskForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const nextId = state.tasks.length ? Math.max(...state.tasks.map(t => t.id)) + 1 : 1;
+      const task = {
+        id: nextId,
+        block: document.getElementById('newBlock').value,
+        question: document.getElementById('newQuestion').value.trim(),
+        discuss: document.getElementById('newDiscuss').value.trim(),
+        decision: '',
+        owner: document.getElementById('newOwner').value.trim(),
+        due: document.getElementById('newDue').value,
+        controller: document.getElementById('newController').value.trim(),
+        status: document.getElementById('newStatus').value,
+        priority: document.getElementById('newPriority').value,
+        notes: document.getElementById('newNotes').value.trim()
+      };
+      state.tasks.push(task);
+      document.getElementById('taskForm').reset();
+      document.getElementById('taskModal').classList.remove('open');
+      saveState('Добавление задачи', `Добавлена задача #${task.id} «${task.question}».`);
+    });
+
+    document.getElementById('historyBtn').addEventListener('click', () => document.getElementById('historyModal').classList.add('open'));
+    document.getElementById('closeHistoryModal').addEventListener('click', () => document.getElementById('historyModal').classList.remove('open'));
+
+    document.getElementById('printBtn').addEventListener('click', () => window.print());
+
+    document.getElementById('searchInput').addEventListener('input', renderTracker);
+    document.getElementById('statusFilter').addEventListener('change', renderTracker);
+
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      state.exportedAt = new Date().toISOString();
+      const wb = XLSX.utils.book_new();
+
+      const agendaSheet = XLSX.utils.json_to_sheet(state.agenda.map(x => ({
+        Блок: x.block,
+        Время: x.time,
+        'Что обсуждаем': x.topic,
+        'Кто говорит': x.speaker,
+        'Что говорит': x.say,
+        'Решение': x.decision
+      })));
+
+      const taskSheet = XLSX.utils.json_to_sheet(state.tasks.map(x => ({
+        ID: x.id,
+        Блок: x.block,
+        Вопрос: x.question,
+        'Что обсуждаем': x.discuss,
+        'Итоговое решение': x.decision,
+        Ответственный: x.owner,
+        Срок: x.due,
+        Контролирует: x.controller,
+        Статус: x.status,
+        Приоритет: x.priority,
+        Примечания: x.notes
+      })));
+
+      const roadmapSheet = XLSX.utils.json_to_sheet(state.roadmap.map(x => ({
+        Фаза: x.phase,
+        Период: x.period,
+        Цель: x.goal,
+        'Ключевые действия': x.actions,
+        'Результат': x.result,
+        Владелец: x.owner
+      })));
+
+      const planSheet = XLSX.utils.json_to_sheet(state.plan14.map(x => ({
+        Период: x.day,
+        Задача: x.task,
+        Ответственный: x.owner,
+        Статус: x.status,
+        Комментарий: x.comment
+      })));
+
+      const historySheet = XLSX.utils.json_to_sheet(state.history.map(x => ({
+        Действие: x.action,
+        Детали: x.details,
+        'Дата и время': formatDate(x.at),
+        День: x.day
+      })));
+
+      XLSX.utils.book_append_sheet(wb, agendaSheet, 'Повестка');
+      XLSX.utils.book_append_sheet(wb, taskSheet, 'Трекер');
+      XLSX.utils.book_append_sheet(wb, roadmapSheet, 'Дорожная карта');
+      XLSX.utils.book_append_sheet(wb, planSheet, 'План 14 дней');
+      XLSX.utils.book_append_sheet(wb, historySheet, 'История');
+
+      const fileDate = new Date().toISOString().slice(0, 10);
+      XLSX.writeFile(wb, `Oniks_Control_App_${fileDate}.xlsx`);
+      saveState('Экспорт в Excel', `Выгружен Excel-файл ${fileDate}.`);
+    });
+
+    window.addEventListener('click', (e) => {
+      const taskModal = document.getElementById('taskModal');
+      const historyModal = document.getElementById('historyModal');
+      if (e.target === taskModal) taskModal.classList.remove('open');
+      if (e.target === historyModal) historyModal.classList.remove('open');
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
